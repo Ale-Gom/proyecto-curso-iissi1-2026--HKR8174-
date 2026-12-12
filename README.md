@@ -383,36 +383,208 @@ Matriz de trazabilidad entre los elementos del modelo conceptual y los requisito
 
 ## 7. Modelo relacional en 3FN
 
-- Relaciones obtenidas al aplicar la transformación del modelo conceptual.
+Relaciones obtenidas al transformar el modelo conceptual. Notación: la clave primaria va <ins>subrayada</ins>, las claves ajenas en *cursiva* con la tabla a la que apuntan, y las claves alternativas se indican como AK.
 
-### 7.1.  Justificación de la estrategia de transformación de jerarquías
+**Usuarios**(<ins>usuarioId</ins>, nombre, email, contrasena, direccionEnvio, saldoMonedero)
+- AK: email
 
-- si se identificaron jerarquías en el MC.
+**Expansiones**(<ins>expansionId</ins>, nombre, fechaLanzamiento, icono, legalEnTorneos)
+- AK: nombre
 
+**CartasCatalogo**(<ins>cartaCatalogoId</ins>, *expansionId*, nombre, numeroColeccion, rareza, tipoEnergia)
+- FK: expansionId → Expansiones (borrado en cascada, por ser composición)
+- AK: (expansionId, numeroColeccion)
 
-### 8. Matriz de trazabilidad MC/SQL (opcional):
+**ProductosTienda**(<ins>productoId</ins>, nombre, precio, stock, imagen, tipo, numeroSobres, *expansionId*, categoria, *cartaCatalogoId*, estadoConservacion, idioma)
+- FK: expansionId → Expansiones (solo productos sellados, opcional)
+- FK: cartaCatalogoId → CartasCatalogo (solo cartas sueltas)
+- tipo ∈ {sellado, accesorio, cartaSuelta}
 
-- Restricciones sobre el MC / Elementos del modelo tecnológico (SQL) (Triggers, checks, etc.)
-- Incluir Reglas de negocio — Constraints/Triggers en las matrices de trazabilidad para el entregable 3
+**Pedidos**(<ins>pedidoId</ins>, *usuarioId*, numero, fecha, estado)
+- FK: usuarioId → Usuarios
+- AK: numero
 
-|       | EntidadX   | AsociaciónX  | RestricciónX  | Entidad2 ...   | 
-|:-------|:-------|:-------|:-------|:-------|
-| TABLA-1 |        |        |        |        |
-| TABLA-2 |        |        |        |        |
-| TABLA-3 |        |        |        |        |
-| TABLA-4 |        |        |        |        |
-| TRIG-1 |        |        |        |        |
-| TRIG-2 | X      | X      |        | X      |
-| TRIG-3 |        | X      |        | X      |
-| TRIG-4 |        |        | X      |        |
-| CONST-1 |        |        |        |        |
-| CONST-2 | X      | X      |        | X      |
-| CONST-3 |        | X      |        | X      |
-| CONST-4 |        |        | X      |        |
+**LineasPedido**(<ins>lineaPedidoId</ins>, *pedidoId*, *productoId*, cantidad, precioUnitario)
+- FK: pedidoId → Pedidos (borrado en cascada, por ser composición)
+- FK: productoId → ProductosTienda
+- AK: (pedidoId, productoId)
 
-Se consideran todo tipo de constraints declarativas (aquellas definidas durante el CREATE TABLE).
--- fin entregable 3 --
+**CartasUsuario**(<ins>cartaUsuarioId</ins>, *usuarioId*, *cartaCatalogoId*, estadoConservacion, idioma, disponibleParaTradeo)
+- FK: usuarioId → Usuarios
+- FK: cartaCatalogoId → CartasCatalogo
 
-## Referencias
+**Intercambios**(<ins>intercambioId</ins>, *ofertanteId*, *receptorId*, fechaCreacion, estado, trackingOfertante, trackingReceptor, valoracionOfertante, valoracionReceptor)
+- FK: ofertanteId → Usuarios
+- FK: receptorId → Usuarios
+
+**IntercambiosCartas**(<ins>*intercambioId*, *cartaUsuarioId*</ins>)
+- FK: intercambioId → Intercambios (borrado en cascada)
+- FK: cartaUsuarioId → CartasUsuario
+
+**Decisiones de la transformación**
+
+- **Claves primarias.** El modelo conceptual no tiene identificadores, así que cada tabla recibe una clave primaria artificial (`...Id`, autoincremental). Los identificadores naturales del dominio (email, nombre de la expansión, número de pedido y la pareja expansión + número de colección) se conservan como claves alternativas.
+- **Asociaciones uno a muchos y composiciones.** Se transforman en una clave ajena en la tabla del lado «muchos». Las composiciones (Pedido ◆ LineaPedido y Expansion ◆ CartaCatalogo) usan `ON DELETE CASCADE`, porque una parte no existe sin su todo.
+- **Asociación muchos a muchos.** Intercambio `incluye` CartaUsuario (`*` a `2..*`) se transforma en la tabla IntercambiosCartas, cuya clave primaria es la pareja de claves ajenas.
+- **Asociaciones con roles.** Las dos asociaciones entre Usuario e Intercambio dan lugar a dos claves ajenas, una por rol: `ofertanteId` y `receptorId`.
+- **Atributos derivados.** `Pedido./total` y `Usuario./reputacionTradeo` no se almacenan. Guardarlos sería redundante y podría quedar desactualizado, así que se calculan con las funciones `fTotalPedido` y `fReputacionTradeo` (script 2).
+- **Orden de las líneas.** La restricción `{ordered}` de las líneas de pedido se conserva con `lineaPedidoId`, que es autoincremental y refleja el orden de inserción.
+
+**Justificación de la 3FN**
+
+- **1FN:** todos los atributos son atómicos. Las listas, como las cartas de un intercambio, se han llevado a una tabla propia.
+- **2FN:** todas las claves primarias son simples, salvo la de IntercambiosCartas, que no tiene atributos fuera de la clave. Por tanto, ningún atributo depende de solo una parte de la clave.
+- **3FN:** en cada tabla, los atributos no clave dependen solo de la clave primaria y no hay dependencias transitivas. Los dos casos que podrían parecerlo no lo son:
+  - **`LineasPedido.precioUnitario`** no depende transitivamente de `productoId`. Guarda el precio en el momento de la compra, que puede ser distinto del precio actual del producto.
+  - **Las columnas propias de cada tipo de producto en `ProductosTienda`** (`numeroSobres`, `categoria`, `cartaCatalogoId`…) dependen de `productoId`, no de `tipo`. El tipo solo determina cuáles de ellas están rellenas.
+
+**Restricciones de multiplicidad mínima no expresables en el modelo relacional.** Que un pedido tenga al menos una línea (`1..*`) y que una expansión tenga al menos una carta (`1..*`) no se pueden imponer con claves ajenas. Se garantizan desde los procedimientos que crean pedidos y expansiones. En los intercambios, la multiplicidad `2..*` sí se controla con el trigger TRIG-5: un intercambio no puede aceptarse si alguna de las dos partes no aporta al menos una carta.
+
+### 7.1. Justificación de la estrategia de transformación de jerarquías
+
+El modelo conceptual tiene una jerarquía: **ProductoTienda** (abstracta) con las subclases **Sellado**, **Accesorio** y **CartaSuelta**, con la restricción `{completa, disjunta}`.
+
+Se ha elegido la estrategia de **una sola tabla para toda la jerarquía** (`ProductosTienda`), con un atributo discriminante `tipo`. Los motivos son:
+
+1. **LineaPedido se asocia con la superclase.** Una línea de pedido puede incluir cualquier tipo de producto. Con una sola tabla basta con una clave ajena (`productoId`). Con una tabla por subclase harían falta tres claves ajenas opcionales en LineasPedido, o no podría garantizarse la integridad referencial.
+2. **Las subclases tienen pocos atributos propios.** Sellado añade uno (`numeroSobres`) y una asociación, Accesorio uno (`categoria`) y CartaSuelta dos (`estadoConservacion`, `idioma`) y una asociación. Los valores nulos que genera la tabla única son pocos.
+3. **Las consultas más frecuentes recorren todos los productos.** El catálogo de la tienda filtrado por tipo y precio (RF-01) y el detalle de un producto (RF-02) se resuelven sin uniones (JOIN).
+4. **Las restricciones de la jerarquía se pueden declarar.** Al ser `{completa, disjunta}`, todo producto pertenece exactamente a una subclase. Esto se garantiza con:
+   - `tipo` como `ENUM(...) NOT NULL`, que toma un único valor (disjunta) y siempre tiene uno (completa);
+   - el CHECK `ck_producto_tipo` (CONST-8), que obliga a rellenar las columnas de la subclase indicada por `tipo` y deja a NULL las de las otras.
+
+**Estrategias descartadas:**
+
+- **Una tabla por clase (superclase + subclases).** Requiere uniones (JOIN) en casi todas las consultas, y la restricción `{disjunta}` (que un mismo producto no esté en dos tablas de subclase) no puede declararse sin triggers.
+- **Una tabla por subclase.** Es posible porque la jerarquía es completa y la superclase abstracta, pero rompe la clave ajena única desde LineasPedido.
+
+## 8. Matriz de trazabilidad MC/SQL
+
+Relación entre los elementos del modelo conceptual y los elementos SQL que los implementan:
+
+- **TABLA:** tablas del script `1.scripts_tablas_restricciones.sql`.
+- **CONST:** restricciones declarativas del mismo script. Cada una lleva su código en un comentario.
+- **TRIG:** triggers del script `4.scripts_triggers.sql`.
+- **FUNC:** funciones del script `2.scripts_funciones_procedimientos.sql`.
+
+Las claves primarias no se listan aparte: cada una va con su tabla.
+
+| Código | Elemento SQL | Tipo |
+|:-------|:-------------|:-----|
+| TABLA-1 | Usuarios | Tabla |
+| TABLA-2 | Expansiones | Tabla |
+| TABLA-3 | CartasCatalogo | Tabla |
+| TABLA-4 | ProductosTienda | Tabla |
+| TABLA-5 | Pedidos | Tabla |
+| TABLA-6 | LineasPedido | Tabla |
+| TABLA-7 | CartasUsuario | Tabla |
+| TABLA-8 | Intercambios | Tabla |
+| TABLA-9 | IntercambiosCartas | Tabla |
+| CONST-1 | uq_usuario_email | UNIQUE |
+| CONST-2 | ck_usuario_saldo | CHECK |
+| CONST-3 | uq_expansion_nombre | UNIQUE |
+| CONST-4 | fk_cartacat_expansion | FOREIGN KEY |
+| CONST-5 | uq_cartacat_numero | UNIQUE |
+| CONST-6 | ck_producto_precio | CHECK |
+| CONST-7 | ck_producto_stock | CHECK |
+| CONST-8 | ck_producto_tipo | CHECK |
+| CONST-9 | fk_producto_expansion | FOREIGN KEY |
+| CONST-10 | fk_producto_cartacat | FOREIGN KEY |
+| CONST-11 | fk_pedido_usuario | FOREIGN KEY |
+| CONST-12 | uq_pedido_numero | UNIQUE |
+| CONST-13 | fk_linea_pedido | FOREIGN KEY |
+| CONST-14 | fk_linea_producto | FOREIGN KEY |
+| CONST-15 | ck_linea_cantidad | CHECK |
+| CONST-16 | ck_linea_precio | CHECK |
+| CONST-17 | uq_linea_producto | UNIQUE |
+| CONST-18 | fk_cartausr_usuario | FOREIGN KEY |
+| CONST-19 | fk_cartausr_cartacat | FOREIGN KEY |
+| CONST-20 | fk_interc_ofertante | FOREIGN KEY |
+| CONST-21 | fk_interc_receptor | FOREIGN KEY |
+| CONST-22 | ck_interc_participantes | CHECK |
+| CONST-23 | ck_interc_valoraciones | CHECK |
+| CONST-24 | ck_interc_valoracion_completado | CHECK |
+| CONST-25 | ck_interc_tracking | CHECK |
+| CONST-26 | fk_ic_intercambio | FOREIGN KEY |
+| CONST-27 | fk_ic_carta | FOREIGN KEY |
+| TRIG-1 | tStockLineaPedido | Trigger BEFORE INSERT ON LineasPedido |
+| TRIG-2 | tCartaDeParticipante | Trigger BEFORE INSERT ON IntercambiosCartas |
+| TRIG-3 | tCartaDisponible | Trigger BEFORE INSERT ON IntercambiosCartas |
+| TRIG-4 | tBloquearCarta | Trigger AFTER INSERT ON IntercambiosCartas |
+| TRIG-5 | tValidarCambioIntercambio | Trigger BEFORE UPDATE ON Intercambios |
+| TRIG-6 | tResolverIntercambio | Trigger AFTER UPDATE ON Intercambios |
+| FUNC-1 | fTotalPedido | Función |
+| FUNC-2 | fReputacionTradeo | Función |
+
+### 8.1. Elementos SQL / Entidades
+
+|         | Usuario | ProductoTienda | Sellado | Accesorio | CartaSuelta | Pedido | LineaPedido | Expansion | CartaCatalogo | CartaUsuario | Intercambio |
+|:--------|:-------:|:--------------:|:-------:|:---------:|:-----------:|:------:|:-----------:|:---------:|:-------------:|:------------:|:-----------:|
+| TABLA-1 | X |   |   |   |   |   |   |   |   |   |   |
+| TABLA-2 |   |   |   |   |   |   |   | X |   |   |   |
+| TABLA-3 |   |   |   |   |   |   |   |   | X |   |   |
+| TABLA-4 |   | X | X | X | X |   |   |   |   |   |   |
+| TABLA-5 |   |   |   |   |   | X |   |   |   |   |   |
+| TABLA-6 |   |   |   |   |   |   | X |   |   |   |   |
+| TABLA-7 |   |   |   |   |   |   |   |   |   | X |   |
+| TABLA-8 |   |   |   |   |   |   |   |   |   |   | X |
+| CONST-1 | X |   |   |   |   |   |   |   |   |   |   |
+| CONST-2 | X |   |   |   |   |   |   |   |   |   |   |
+| CONST-3 |   |   |   |   |   |   |   | X |   |   |   |
+| CONST-5 |   |   |   |   |   |   |   |   | X |   |   |
+| CONST-6 |   | X |   |   |   |   |   |   |   |   |   |
+| CONST-7 |   | X |   |   |   |   |   |   |   |   |   |
+| CONST-12 |  |   |   |   |   | X |   |   |   |   |   |
+| CONST-15 |  |   |   |   |   |   | X |   |   |   |   |
+| CONST-16 |  |   |   |   |   |   | X |   |   |   |   |
+| CONST-17 |  |   |   |   |   |   | X |   |   |   |   |
+| FUNC-1  |   |   |   |   |   | X |   |   |   |   |   |
+| FUNC-2  | X |   |   |   |   |   |   |   |   |   |   |
+
+### 8.2. Elementos SQL / Asociaciones
+
+Los códigos A1–A12 son los de la sección 6.2.
+
+|          | A1 | A2 | A3 | A4 | A5 | A6 | A7 | A8 | A9 | A10 | A11 | A12 |
+|:---------|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:---:|:---:|:---:|
+| TABLA-4  |    |    |    | X  |    |    |    |    |    |     |     |     |
+| TABLA-9  |    |    |    |    |    |    |    |    |    |     |     | X   |
+| CONST-4  |    |    |    |    |    |    | X  |    |    |     |     |     |
+| CONST-8  |    |    |    | X  |    |    |    |    |    |     |     |     |
+| CONST-9  |    |    |    |    | X  |    |    |    |    |     |     |     |
+| CONST-10 |    |    |    |    |    | X  |    |    |    |     |     |     |
+| CONST-11 | X  |    |    |    |    |    |    |    |    |     |     |     |
+| CONST-13 |    | X  |    |    |    |    |    |    |    |     |     |     |
+| CONST-14 |    |    | X  |    |    |    |    |    |    |     |     |     |
+| CONST-18 |    |    |    |    |    |    |    | X  |    |     |     |     |
+| CONST-19 |    |    |    |    |    |    |    |    | X  |     |     |     |
+| CONST-20 |    |    |    |    |    |    |    |    |    | X   |     |     |
+| CONST-21 |    |    |    |    |    |    |    |    |    |     | X   |     |
+| CONST-26 |    |    |    |    |    |    |    |    |    |     |     | X   |
+| CONST-27 |    |    |    |    |    |    |    |    |    |     |     | X   |
+| TRIG-5   |    |    |    |    |    |    |    |    |    |     |     | X   |
+
+### 8.3. Elementos SQL / Restricciones del MC y reglas de negocio
+
+Los códigos R1–R7 son los de la sección 6.3.
+
+|          | R1 | R2 | R3 | R4 | R5 | R6 | R7 | RN-01 | RN-02 | RN-03 | RN-04 | RN-05 |
+|:---------|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:-----:|:-----:|:-----:|:-----:|:-----:|
+| CONST-8  |    |    |    |    |    |    | X  |       |       |       |       |       |
+| CONST-22 |    | X  |    |    |    |    |    |       | X     |       |       |       |
+| CONST-23 |    |    |    | X  |    |    |    |       |       |       |       | X     |
+| CONST-24 |    |    |    | X  |    |    |    |       |       |       |       | X     |
+| CONST-25 |    |    |    |    |    | X  |    |       |       |       | X     |       |
+| TRIG-1   | X  |    |    |    |    |    |    | X     |       |       |       |       |
+| TRIG-2   |    | X  |    |    |    |    |    |       | X     |       |       |       |
+| TRIG-3   |    |    | X  |    |    |    |    |       |       | X     |       |       |
+| TRIG-4   |    |    | X  |    |    |    |    |       |       | X     |       |       |
+| TRIG-5   |    | X  |    | X  |    |    |    |       | X     |       | X     | X     |
+| TRIG-6   |    |    | X  |    |    |    |    |       |       | X     | X     |       |
+| FUNC-1   |    |    |    |    | X  |    |    |       |       |       |       |       |
+| FUNC-2   |    |    |    | X  |    |    |    |       |       |       |       | X     |
+
+Cada restricción del modelo conceptual (R1–R7) y cada regla de negocio (RN-01 a RN-05) queda implementada por al menos un elemento SQL.
+
 
 
