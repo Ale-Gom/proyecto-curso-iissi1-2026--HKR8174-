@@ -97,7 +97,7 @@ CREATE TABLE Pedidos (
   pedidoId   INT AUTO_INCREMENT PRIMARY KEY,
   usuarioId  INT      NOT NULL,
   numero     INT      NOT NULL,
-  fecha      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  fecha      DATETIME NOT NULL DEFAULT NOW,
   estado     ENUM('pagado','enviado','entregado') NOT NULL DEFAULT 'pagado',
   CONSTRAINT fk_pedido_usuario FOREIGN KEY (usuarioId)          -- CONST-11
     REFERENCES Usuarios (usuarioId),
@@ -141,13 +141,13 @@ CREATE TABLE Intercambios (
   intercambioId        INT AUTO_INCREMENT PRIMARY KEY,
   ofertanteId          INT      NOT NULL,
   receptorId           INT      NOT NULL,
-  fechaCreacion        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  fechaCreacion        DATETIME NOT NULL DEFAULT NOW,
   estado               ENUM('pendiente','aceptado','rechazado','enviado',
                             'completado','disputa') NOT NULL DEFAULT 'pendiente',
   trackingOfertante    VARCHAR(40) NULL,
   trackingReceptor     VARCHAR(40) NULL,
-  valoracionOfertante  TINYINT NULL,
-  valoracionReceptor   TINYINT NULL,
+  valoracionOfertante  INT NULL,
+  valoracionReceptor   INT NULL,
   CONSTRAINT fk_interc_ofertante FOREIGN KEY (ofertanteId)      -- CONST-20
     REFERENCES Usuarios (usuarioId),
   CONSTRAINT fk_interc_receptor FOREIGN KEY (receptorId)        -- CONST-21
