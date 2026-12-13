@@ -2,8 +2,7 @@
 --  Tienda TCG Pokémon - Grupo L3-ABS-1
 --  4. Triggers (MariaDB)
 --  Implementan las reglas de negocio que no pueden expresarse con
---  restricciones declarativas. Cada trigger lleva el código que usa la
---  matriz de trazabilidad MC/SQL del README (sección 8).
+--  restricciones declarativas.
 -- =====================================================================
 
 DROP TRIGGER IF EXISTS tStockLineaPedido;
