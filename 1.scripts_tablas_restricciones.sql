@@ -1,8 +1,6 @@
 -- =====================================================================
 --  Tienda TCG Pokémon - Grupo L3-ABS-1
---  1. Creación de tablas y restricciones (MariaDB)
---  Cada restricción declarativa lleva el código que usa la matriz de
---  trazabilidad MC/SQL del README (sección 8).
+--  1. Creación de tablas y restricciones
 -- =====================================================================
 
 DROP TABLE IF EXISTS IntercambiosCartas;
@@ -23,8 +21,8 @@ CREATE TABLE Usuarios (
   contrasena      VARCHAR(255)  NOT NULL,
   direccionEnvio  VARCHAR(255)  NOT NULL,
   saldoMonedero   DECIMAL(10,2) NOT NULL DEFAULT 0,
-  CONSTRAINT uq_usuario_email  UNIQUE (email),                 -- CONST-1
-  CONSTRAINT ck_usuario_saldo  CHECK (saldoMonedero >= 0)      -- CONST-2
+  CONSTRAINT uq_usuario_email  UNIQUE (email),                 
+  CONSTRAINT ck_usuario_saldo  CHECK (saldoMonedero >= 0)      
 );
 
 -- TABLA-2 · Entidad Expansion
@@ -34,7 +32,7 @@ CREATE TABLE Expansiones (
   fechaLanzamiento  DATE         NOT NULL,
   icono             VARCHAR(255) NOT NULL,
   legalEnTorneos    BOOLEAN      NOT NULL DEFAULT FALSE,
-  CONSTRAINT uq_expansion_nombre UNIQUE (nombre)               -- CONST-3
+  CONSTRAINT uq_expansion_nombre UNIQUE (nombre)             
 );
 
 -- TABLA-3 · Entidad CartaCatalogo (componente de Expansion)
@@ -48,9 +46,9 @@ CREATE TABLE CartasCatalogo (
   tipoEnergia      ENUM('planta','fuego','agua','rayo','psiquica','lucha',
                         'oscura','metalica','dragon','incolora') NULL,
   imagen           VARCHAR(255) NOT NULL,
-  CONSTRAINT fk_cartacat_expansion FOREIGN KEY (expansionId)    -- CONST-4
+  CONSTRAINT fk_cartacat_expansion FOREIGN KEY (expansionId)    
     REFERENCES Expansiones (expansionId) ON DELETE CASCADE,
-  CONSTRAINT uq_cartacat_numero UNIQUE (expansionId, numeroColeccion)  -- CONST-5
+  CONSTRAINT uq_cartacat_numero UNIQUE (expansionId, numeroColeccion)  
 );
 
 -- TABLA-4 · Jerarquía ProductoTienda {completa, disjunta}:
@@ -71,9 +69,9 @@ CREATE TABLE ProductosTienda (
   cartaCatalogoId     INT NULL,
   estadoConservacion  ENUM('mint','nearMint','lightlyPlayed','damaged') NULL,
   idioma              ENUM('espanol','ingles','japones','frances','aleman','italiano') NULL,
-  CONSTRAINT ck_producto_precio CHECK (precio >= 0),            -- CONST-6
-  CONSTRAINT ck_producto_stock  CHECK (stock >= 0),             -- CONST-7
-  CONSTRAINT ck_producto_tipo CHECK (                           -- CONST-8
+  CONSTRAINT ck_producto_precio CHECK (precio >= 0),            
+  CONSTRAINT ck_producto_stock  CHECK (stock >= 0),          
+  CONSTRAINT ck_producto_tipo CHECK (                          
        (tipo = 'sellado'     AND numeroSobres IS NOT NULL AND numeroSobres > 0
                              AND categoria IS NULL AND cartaCatalogoId IS NULL
                              AND estadoConservacion IS NULL AND idioma IS NULL)
@@ -86,9 +84,9 @@ CREATE TABLE ProductosTienda (
                              AND numeroSobres IS NULL AND expansionId IS NULL
                              AND categoria IS NULL)
   ),
-  CONSTRAINT fk_producto_expansion FOREIGN KEY (expansionId)    -- CONST-9
+  CONSTRAINT fk_producto_expansion FOREIGN KEY (expansionId)   
     REFERENCES Expansiones (expansionId),
-  CONSTRAINT fk_producto_cartacat FOREIGN KEY (cartaCatalogoId) -- CONST-10
+  CONSTRAINT fk_producto_cartacat FOREIGN KEY (cartaCatalogoId) 
     REFERENCES CartasCatalogo (cartaCatalogoId)
 );
 
@@ -99,9 +97,9 @@ CREATE TABLE Pedidos (
   numero     INT      NOT NULL,
   fecha      DATETIME NOT NULL DEFAULT NOW,
   estado     ENUM('pagado','enviado','entregado') NOT NULL DEFAULT 'pagado',
-  CONSTRAINT fk_pedido_usuario FOREIGN KEY (usuarioId)          -- CONST-11
+  CONSTRAINT fk_pedido_usuario FOREIGN KEY (usuarioId)          
     REFERENCES Usuarios (usuarioId),
-  CONSTRAINT uq_pedido_numero UNIQUE (numero)                   -- CONST-12
+  CONSTRAINT uq_pedido_numero UNIQUE (numero)                   
 );
 
 -- TABLA-6 · Entidad LineaPedido (componente de Pedido; el orden lo da lineaPedidoId)
@@ -111,13 +109,13 @@ CREATE TABLE LineasPedido (
   productoId      INT           NOT NULL,
   cantidad        INT           NOT NULL,
   precioUnitario  DECIMAL(10,2) NOT NULL,
-  CONSTRAINT fk_linea_pedido FOREIGN KEY (pedidoId)             -- CONST-13
+  CONSTRAINT fk_linea_pedido FOREIGN KEY (pedidoId)            
     REFERENCES Pedidos (pedidoId) ON DELETE CASCADE,
-  CONSTRAINT fk_linea_producto FOREIGN KEY (productoId)         -- CONST-14
+  CONSTRAINT fk_linea_producto FOREIGN KEY (productoId)        
     REFERENCES ProductosTienda (productoId),
-  CONSTRAINT ck_linea_cantidad CHECK (cantidad > 0),            -- CONST-15
-  CONSTRAINT ck_linea_precio   CHECK (precioUnitario >= 0),     -- CONST-16
-  CONSTRAINT uq_linea_producto UNIQUE (pedidoId, productoId)    -- CONST-17
+  CONSTRAINT ck_linea_cantidad CHECK (cantidad > 0),           
+  CONSTRAINT ck_linea_precio   CHECK (precioUnitario >= 0),    
+  CONSTRAINT uq_linea_producto UNIQUE (pedidoId, productoId)   
 );
 
 -- TABLA-7 · Entidad CartaUsuario
@@ -128,9 +126,9 @@ CREATE TABLE CartasUsuario (
   estadoConservacion    ENUM('mint','nearMint','lightlyPlayed','damaged') NOT NULL,
   idioma                ENUM('espanol','ingles','japones','frances','aleman','italiano') NOT NULL,
   disponibleParaTradeo  BOOLEAN NOT NULL DEFAULT FALSE,
-  CONSTRAINT fk_cartausr_usuario FOREIGN KEY (usuarioId)        -- CONST-18
+  CONSTRAINT fk_cartausr_usuario FOREIGN KEY (usuarioId)     
     REFERENCES Usuarios (usuarioId),
-  CONSTRAINT fk_cartausr_cartacat FOREIGN KEY (cartaCatalogoId) -- CONST-19
+  CONSTRAINT fk_cartausr_cartacat FOREIGN KEY (cartaCatalogoId) 
     REFERENCES CartasCatalogo (cartaCatalogoId)
 );
 
@@ -148,21 +146,21 @@ CREATE TABLE Intercambios (
   trackingReceptor     VARCHAR(40) NULL,
   valoracionOfertante  INT NULL,
   valoracionReceptor   INT NULL,
-  CONSTRAINT fk_interc_ofertante FOREIGN KEY (ofertanteId)      -- CONST-20
+  CONSTRAINT fk_interc_ofertante FOREIGN KEY (ofertanteId)      
     REFERENCES Usuarios (usuarioId),
-  CONSTRAINT fk_interc_receptor FOREIGN KEY (receptorId)        -- CONST-21
+  CONSTRAINT fk_interc_receptor FOREIGN KEY (receptorId)        
     REFERENCES Usuarios (usuarioId),
-  CONSTRAINT ck_interc_participantes                            -- CONST-22
+  CONSTRAINT ck_interc_participantes                        
     CHECK (ofertanteId <> receptorId),
-  CONSTRAINT ck_interc_valoraciones CHECK (                     -- CONST-23
+  CONSTRAINT ck_interc_valoraciones CHECK (                
         (valoracionOfertante IS NULL OR valoracionOfertante BETWEEN 1 AND 5)
     AND (valoracionReceptor  IS NULL OR valoracionReceptor  BETWEEN 1 AND 5)
   ),
-  CONSTRAINT ck_interc_valoracion_completado CHECK (            -- CONST-24
+  CONSTRAINT ck_interc_valoracion_completado CHECK (           
     estado = 'completado'
     OR (valoracionOfertante IS NULL AND valoracionReceptor IS NULL)
   ),
-  CONSTRAINT ck_interc_tracking CHECK (                         -- CONST-25
+  CONSTRAINT ck_interc_tracking CHECK (                        
     estado <> 'completado'
     OR (trackingOfertante IS NOT NULL AND trackingReceptor IS NOT NULL)
   )
@@ -173,8 +171,8 @@ CREATE TABLE IntercambiosCartas (
   intercambioId   INT NOT NULL,
   cartaUsuarioId  INT NOT NULL,
   PRIMARY KEY (intercambioId, cartaUsuarioId),
-  CONSTRAINT fk_ic_intercambio FOREIGN KEY (intercambioId)      -- CONST-26
+  CONSTRAINT fk_ic_intercambio FOREIGN KEY (intercambioId)   
     REFERENCES Intercambios (intercambioId) ON DELETE CASCADE,
-  CONSTRAINT fk_ic_carta FOREIGN KEY (cartaUsuarioId)           -- CONST-27
+  CONSTRAINT fk_ic_carta FOREIGN KEY (cartaUsuarioId)    
     REFERENCES CartasUsuario (cartaUsuarioId)
 );
