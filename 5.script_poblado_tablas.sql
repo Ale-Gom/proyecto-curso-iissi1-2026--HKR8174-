@@ -1,6 +1,6 @@
 -- =====================================================================
 --  Tienda TCG Pokémon - Grupo L3-ABS-1
---  5. Datos de prueba (MariaDB)
+--  5. Datos de prueba
 --  Ejecutar después de los scripts 1, 2 y 4: los triggers están
 --  activos, así que los datos se cargan siguiendo las reglas de negocio:
 --   · las líneas de pedido descuentan el stock (TRIG-1), por eso el
