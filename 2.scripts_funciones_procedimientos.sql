@@ -1,6 +1,6 @@
 -- =====================================================================
 --  Tienda TCG Pokémon - Grupo L3-ABS-1
---  2. Funciones y procedimientos (MariaDB)
+--  2. Funciones y procedimientos
 --  Funciones que calculan los atributos derivados del modelo conceptual,
 --  que no se almacenan en tablas para no introducir redundancia, y
 --  procedimientos que recorren el ciclo de vida de un intercambio
