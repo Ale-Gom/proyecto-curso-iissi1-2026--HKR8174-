@@ -1,8 +1,8 @@
 -- =====================================================================
 --  Tienda TCG Pokémon - Grupo L3-ABS-1
---  3. Cursores y listados de consultas (MariaDB)
+--  3. Cursores y listados de consultas
 --  Un procedimiento por cada requisito funcional (RF-01 a RF-10) del
---  README, más un procedimiento con cursor.
+--  README.
 --  Los filtros opcionales se desactivan pasando NULL.
 --  Requiere haber ejecutado antes los scripts 1 y 2 (usa fTotalPedido,
 --  fReputacionTradeo y fEsParticipante).
